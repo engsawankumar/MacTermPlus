@@ -190,6 +190,10 @@ struct RemoteFilePane: View {
                 Text("\(browser.visibleItems.filter { !$0.isParent }.count) items\(selection.isEmpty ? "" : " · \(selection.count) selected")")
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
+                if let a = browser.activity {
+                    ProgressView().controlSize(.small)
+                    Text(a).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
                 TransferStatusLine(queue: browser.queue)
             }
             .padding(.horizontal, 8).padding(.vertical, 4)
@@ -293,6 +297,11 @@ struct RemoteFilePane: View {
         if !items.isEmpty {
             Button("Permissions…") { permissionItems = items }
             Button("Download…") { browser.downloadWithPanel(items) }
+            if browser.canArchive {
+                ArchiveMenuItems(items: items,
+                                 compress: { f in Task { await browser.compress(items, as: f) } },
+                                 extract: { item, folder in Task { await browser.extract(item, intoFolder: folder) } })
+            }
             Button("Copy Path") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(items.map(\.path).joined(separator: "\n"), forType: .string)
@@ -354,6 +363,13 @@ struct LocalFilePane: View {
             if let error = browser.errorMessage {
                 Text(error).font(.caption).foregroundStyle(.red).padding(6)
             }
+            if let a = browser.activity {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text(a).font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(6)
+            }
             FileTable(items: browser.visibleItems, selection: $selection, onOpen: { browser.open($0) }) { ids in
                 let items = browser.items.filter { ids.contains($0.id) }
                 if items.count == 1, let item = items.first {
@@ -367,6 +383,9 @@ struct LocalFilePane: View {
                 if !items.isEmpty {
                     Button("Permissions…") { permissionItems = items }
                     Button("Reveal in Finder") { browser.revealInFinder(items) }
+                    ArchiveMenuItems(items: items,
+                                     compress: { f in Task { await browser.compress(items, as: f) } },
+                                     extract: { item, folder in Task { await browser.extract(item, intoFolder: folder) } })
                     Button("Move to Trash", role: .destructive) { browser.moveToTrash(items) }
                 } else {
                     Button("New Folder…") { newName = ""; creatingFolder = true }
@@ -632,5 +651,26 @@ func loadURLs(from providers: [NSItemProvider], completion: @escaping @MainActor
     }
     group.notify(queue: .main) {
         MainActor.assumeIsolated { completion(urls) }
+    }
+}
+
+/// Right-click: Compress ▸ (.zip / .tar.gz / .tar), and Extract for archives.
+struct ArchiveMenuItems: View {
+    let items: [FileItem]
+    let compress: (ArchiveFormat) -> Void
+    let extract: (FileItem, Bool) -> Void
+
+    var body: some View {
+        let real = items.filter { !$0.isParent }
+        if !real.isEmpty {
+            Divider()
+            Menu(real.count == 1 ? "Compress “\(real[0].name)”" : "Compress \(real.count) Items") {
+                ForEach(ArchiveFormat.allCases) { f in Button(f.menuTitle) { compress(f) } }
+            }
+            if real.count == 1, let a = real.first, !a.isDirectory, Archive.isArchive(a.name) {
+                Button("Extract Here") { extract(a, false) }
+                Button("Extract to “\(Archive.stem(a.name))/”") { extract(a, true) }
+            }
+        }
     }
 }

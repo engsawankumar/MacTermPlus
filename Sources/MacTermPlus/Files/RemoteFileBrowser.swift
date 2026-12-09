@@ -214,6 +214,43 @@ final class RemoteFileBrowser: ObservableObject {
         return n
     }
 
+    // MARK: Archives (zip, unzip, tar, untar) — run on the server, so nothing is downloaded
+
+    /// What's running right now ("Compressing…"), shown in the status line.
+    @Published private(set) var activity: String?
+
+    /// SFTP and root mode can run commands; FTP can't.
+    var canArchive: Bool { fs is ShellRunner }
+
+    func compress(_ selected: [FileItem], as format: ArchiveFormat) async {
+        guard let runner = fs as? ShellRunner, !selected.isEmpty else { return }
+        let dir = RemotePath.parent(selected[0].path)
+        let base = selected.count == 1 ? selected[0].name : "Archive"
+        let name = Archive.freeName(base, ext: format.ext, taken: Set(items.map(\.name)))
+        await runArchive("Compressing to \(name)…", runner: runner,
+                         Archive.compressScript(dir: dir, names: selected.map(\.name), archive: name, format: format))
+    }
+
+    /// Extract next to the archive, or into a new folder named after it.
+    func extract(_ item: FileItem, intoFolder: Bool) async {
+        guard let runner = fs as? ShellRunner else { return }
+        let dir = RemotePath.parent(item.path)
+        let dest = intoFolder
+            ? RemotePath.join(dir, Archive.freeName(Archive.stem(item.name), ext: "", taken: Set(items.map(\.name))))
+            : dir
+        await runArchive("Extracting \(item.name)…", runner: runner, Archive.extractScript(archive: item.path, dest: dest))
+    }
+
+    private func runArchive(_ label: String, runner: ShellRunner, _ script: String) async {
+        activity = label
+        defer { activity = nil }
+        do {
+            try await Archive.run(script, on: runner)
+            errorMessage = nil
+        } catch { errorMessage = SSHConnection.describe(error) }
+        await refresh()
+    }
+
     func delete(_ selected: [FileItem]) async {
         do {
             for item in selected { try await fs.removeRecursively(item) }

@@ -39,6 +39,51 @@ enum SelfTest {
             while done.wait(timeout: .now() + 0.05) == .timedOut { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
             exit(0)
         }
+        if let k = args.firstIndex(of: "--archive-test"), args.count > k + 5 {
+            // Tests: MacTermPlus --archive-test host port user keyPath remoteDir   (host "local" = this Mac)
+            // Set MTP_ARCHIVE_SUDO=1 to go through root mode (with MTP_SUDO_COMMAND as a stand-in).
+            let done = DispatchSemaphore(value: 0)
+            Task { @MainActor in
+                let dir = args[k + 5]
+                let runner: ShellRunner
+                if args[k + 1] == "local" {
+                    runner = LocalShell.shared
+                } else {
+                    var p = SessionProfile(name: "t", host: args[k + 1], port: Int(args[k + 2]) ?? 22, username: args[k + 3])
+                    p.auth = .privateKey; p.keyPath = args[k + 4]
+                    let conn = SSHConnection(profile: p, secret: nil)
+                    runner = ProcessInfo.processInfo.environment["MTP_ARCHIVE_SUDO"] != nil
+                        ? SudoFileSystem(connection: conn, password: nil, user: p.username) : SFTPFileSystem(connection: conn)
+                }
+                func sh(_ s: String) async -> String { (try? await runner.runShell(s).output) ?? "ERR" }
+                _ = await sh("rm -rf \(Archive.q(dir)) && mkdir -p \(Archive.q(dir + "/-odd name")) && cd \(Archive.q(dir)) && echo one > \(Archive.q("-odd name/it's.txt")) && echo two > b.txt && printf 'sql' | gzip > dump.sql.gz")
+                for f in ArchiveFormat.allCases {
+                    let name = "t." + f.ext
+                    do {
+                        try await Archive.run(Archive.compressScript(dir: dir, names: ["-odd name", "b.txt"], archive: name, format: f), on: runner)
+                        try await Archive.run(Archive.extractScript(archive: dir + "/" + name, dest: dir + "/out-" + f.rawValue), on: runner)
+                        // Extracting again must keep the existing files (no overwrite, no error).
+                        _ = await sh("echo changed > \(Archive.q(dir + "/out-" + f.rawValue + "/b.txt"))")
+                        try await Archive.run(Archive.extractScript(archive: dir + "/" + name, dest: dir + "/out-" + f.rawValue), on: runner)
+                        let got = await sh("cd \(Archive.q(dir + "/out-" + f.rawValue)) && cat -- \(Archive.q("-odd name/it's.txt")) b.txt")
+                        print("ARCHIVE \(f.rawValue) \(got.replacingOccurrences(of: "\n", with: "|"))")
+                    } catch { print("ARCHIVE \(f.rawValue) error \(error.localizedDescription)") }
+                }
+                do {
+                    try await Archive.run(Archive.extractScript(archive: dir + "/dump.sql.gz", dest: dir), on: runner)
+                    print("GUNZIP \(await sh("cat \(Archive.q(dir + "/dump.sql"))"))")
+                    try await Archive.run(Archive.extractScript(archive: dir + "/dump.sql.gz", dest: dir), on: runner)
+                    print("GUNZIP-AGAIN no error (unexpected)")
+                } catch { print("GUNZIP-AGAIN error \(error.localizedDescription)") }
+                do {
+                    try await Archive.run(Archive.extractScript(archive: dir + "/missing.zip", dest: dir + "/x"), on: runner)
+                } catch { print("MISSING error \(error.localizedDescription)") }
+                print("STEM \(Archive.stem("site.tar.gz")) \(Archive.freeName("b", ext: "txt", taken: ["b.txt", "b 2.txt"]))")
+                done.signal()
+            }
+            while done.wait(timeout: .now() + 0.05) == .timedOut { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            exit(0)
+        }
         if let k = args.firstIndex(of: "--key-inspect") {
             // Tests: MacTermPlus --key-inspect <private key files…>
             for p in args[(k + 1)...] {

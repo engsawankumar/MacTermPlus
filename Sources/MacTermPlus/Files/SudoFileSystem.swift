@@ -72,6 +72,9 @@ final class SudoFileSystem: RemoteFileSystem, @unchecked Sendable {
         return out
     }
 
+    /// Runs a command as root and returns its output (archives).
+    func runAsRoot(_ command: String) async throws -> Data { try await run(command) }
+
     /// root's home folder as the server reports it (/root on Linux, /var/root on macOS); "/" if unknown.
     func home() async throws -> String {
         let out = String(decoding: try await run("sh -c " + Self.quote("cd ~root 2>/dev/null && pwd")), as: UTF8.self)

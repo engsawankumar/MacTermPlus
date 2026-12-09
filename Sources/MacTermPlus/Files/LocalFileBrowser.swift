@@ -102,4 +102,32 @@ final class LocalFileBrowser: ObservableObject {
         }
         refresh()
     }
+
+    // MARK: Archives
+
+    @Published private(set) var activity: String?
+
+    func compress(_ selected: [FileItem], as format: ArchiveFormat) async {
+        guard !selected.isEmpty else { return }
+        let dir = (selected[0].path as NSString).deletingLastPathComponent
+        let base = selected.count == 1 ? selected[0].name : "Archive"
+        let name = Archive.freeName(base, ext: format.ext, taken: Set(items.map(\.name)))
+        await runArchive("Compressing to \(name)…", Archive.compressScript(dir: dir, names: selected.map(\.name), archive: name, format: format))
+    }
+
+    func extract(_ item: FileItem, intoFolder: Bool) async {
+        let dir = (item.path as NSString).deletingLastPathComponent
+        let dest = intoFolder ? Archive.join(dir, Archive.freeName(Archive.stem(item.name), ext: "", taken: Set(items.map(\.name)))) : dir
+        await runArchive("Extracting \(item.name)…", Archive.extractScript(archive: item.path, dest: dest))
+    }
+
+    private func runArchive(_ label: String, _ script: String) async {
+        activity = label
+        defer { activity = nil }
+        do {
+            try await Archive.run(script, on: LocalShell.shared)
+            errorMessage = nil
+        } catch { errorMessage = error.localizedDescription }
+        refresh()
+    }
 }

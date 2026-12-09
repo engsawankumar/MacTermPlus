@@ -49,6 +49,11 @@ final class SFTPFileSystem: RemoteFileSystem, @unchecked Sendable {
         try await connection.sftp()
     }
 
+    /// The tab's SSH client, for running commands (archives).
+    func connectionForCommands() async throws -> SSHClient {
+        try await connection.connectedClient()
+    }
+
     func home() async throws -> String {
         let start = await MainActor.run { connection.profile.initialRemotePath }
         return try await sftp().getRealPath(atPath: start.isEmpty ? "." : start)

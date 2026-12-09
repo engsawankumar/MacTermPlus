@@ -3,6 +3,13 @@
 Release notes are taken from this file: the section under `## <version>` becomes the GitHub
 release description that users see in **Check for Updates**.
 
+## 1.5.0
+- **Compress and extract from the right-click menu**: Compress ▸ .zip, .tar.gz or .tar, and **Extract Here** /
+  **Extract to “name/”** for .zip, .tar, .tar.gz/.tgz, .tar.bz2, .tar.xz and single .gz files.
+- On SSH and SFTP tabs it runs on the server (nothing is downloaded), including in root mode. Also works on this Mac.
+- Extracting never overwrites existing files. If the server lacks zip, unzip or tar, MacTerm+ says what to install.
+- Not offered on FTP connections, which can't run commands.
+
 ## 1.4.0
 - **Encrypt everything in sync**: with one switch (on by default in the setup assistant) the sync file in
   iCloud Drive or Google Drive is fully encrypted with your sync passphrase (AES-256). Server names,

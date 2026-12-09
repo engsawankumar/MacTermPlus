@@ -41,7 +41,7 @@ A native app for Macs with Apple Silicon. Built by Bairagi.
 | Feature | What you get |
 |---|---|
 | 🖥 **Terminal** | Tabs, split view (2 or 4 terminals), 17 color themes, per-server themes, copy & paste with preview, macros, **Quick Commands** (50+ ready-made server commands in folders, starred favorites, search) |
-| 📁 **Files** | File browser beside the terminal, two-pane Mac ↔ server view, drag & drop, upload and download whole folders, edit any file in your favorite Mac app |
+| 📁 **Files** | File browser beside the terminal, two-pane Mac ↔ server view, drag & drop, upload and download whole folders, edit any file in your favorite Mac app, **compress and extract** (.zip, .tar.gz, .tar) right on the server |
 | 🔐 **Permissions** | Change file permissions with checkboxes, presets or octal values, for one file or a whole folder |
 | 📊 **Server info** | CPU graph, memory, network speed, disk space, uptime and the server's OS at a glance |
 | 🔑 **Keychain** | SSH keys (create, add, fingerprints, permission check), reusable **identities** shared by many servers, known hosts, and saved passwords you can view with Touch ID |
