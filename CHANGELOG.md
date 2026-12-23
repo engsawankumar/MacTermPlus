@@ -3,6 +3,11 @@
 Release notes are taken from this file: the section under `## <version>` becomes the GitHub
 release description that users see in **Check for Updates**.
 
+## 1.6.0
+- **Pick a folder from a menu** when you create or edit a session: choose one of your existing folders, None, or
+  **New Folder…** to add one.
+- **New quick commands** in the Updates folder: **Upgrade packages** for apt and for dnf/yum.
+
 ## 1.5.0
 - **Compress and extract from the right-click menu**: Compress ▸ .zip, .tar.gz or .tar, and **Extract Here** /
   **Extract to “name/”** for .zip, .tar, .tar.gz/.tgz, .tar.bz2, .tar.xz and single .gz files.

@@ -282,8 +282,11 @@ struct SessionEditor: View {
     @ViewState private var secret = ""
     @ViewState private var storedSecret: String?
     @ViewState private var saveSecret = true
+    @ViewState private var creatingFolder = false
+    @ViewState private var newFolder = ""
     @ObservedObject private var identityStore = IdentityStore.shared
     @Environment(\.openWindow) private var openWindow
+    private static let newFolderTag = "\u{1}new"
     var onSaveAndConnect: (SessionProfile, String?) -> Void
 
     private var identity: Identity? { identityStore.identity(profile.identityID) }
@@ -292,7 +295,25 @@ struct SessionEditor: View {
     }
 
     private var isNew: Bool { !store.sessions.contains { $0.id == profile.id } }
-    private var valid: Bool { !profile.host.trimmingCharacters(in: .whitespaces).isEmpty && !profile.username.isEmpty }
+    private var valid: Bool {
+        !profile.host.trimmingCharacters(in: .whitespaces).isEmpty && !profile.username.isEmpty
+            && !(creatingFolder && newFolder.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
+    /// Folders already in use, plus this session's own (it may not be saved yet).
+    private var folders: [String] {
+        var list = store.groups.filter { !$0.isEmpty }
+        if !profile.group.isEmpty && !list.contains(profile.group) { list.append(profile.group) }
+        return list
+    }
+
+    private var folderChoice: Binding<String> {
+        Binding(get: { creatingFolder ? Self.newFolderTag : profile.group },
+                set: { choice in
+                    creatingFolder = choice == Self.newFolderTag
+                    if !creatingFolder { profile.group = choice }
+                })
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -307,7 +328,16 @@ struct SessionEditor: View {
             Form {
                 Section {
                     TextField("Name", text: $profile.name, prompt: Text("My server"))
-                    TextField("Folder", text: $profile.group, prompt: Text("Optional, e.g. Production"))
+                    Picker("Folder", selection: folderChoice) {
+                        Text("None").tag("")
+                        if !folders.isEmpty { Divider() }
+                        ForEach(folders, id: \.self) { f in Label(f, systemImage: "folder").tag(f) }
+                        Divider()
+                        Text("New Folder…").tag(Self.newFolderTag)
+                    }
+                    if creatingFolder {
+                        TextField("New folder name", text: $newFolder, prompt: Text("e.g. Production"))
+                    }
                     LabeledContent("Color") {
                         HStack(spacing: 6) {
                             ForEach(SessionColor.allCases) { c in
@@ -447,6 +477,7 @@ struct SessionEditor: View {
 
     private func save() {
         profile.host = profile.host.trimmingCharacters(in: .whitespaces)
+        if creatingFolder { profile.group = newFolder.trimmingCharacters(in: .whitespaces) }
         store.upsert(profile)
         guard identity == nil else { return }   // the identity holds the secret
         if saveSecret && !secret.isEmpty {

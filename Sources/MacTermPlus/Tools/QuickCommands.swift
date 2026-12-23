@@ -299,6 +299,8 @@ final class QuickCommandStore: ObservableObject {
             // Updates
             c("aptCheck", upd, "Check updates (apt)", "sudo apt update && apt list --upgradable"),
             c("dnfCheck", upd, "Check updates (dnf/yum)", "sudo dnf check-update 2>/dev/null || sudo yum check-update"),
+            c("aptUpgrade", upd, "Upgrade packages (apt)", "sudo apt update && sudo apt upgrade"),
+            c("dnfUpgrade", upd, "Upgrade packages (dnf/yum)", "if command -v dnf >/dev/null; then sudo dnf upgrade; else sudo yum upgrade; fi"),
         ]
     }()
 }
